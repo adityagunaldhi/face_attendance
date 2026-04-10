@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Camera Control</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background:#f5f7fa; }
+    .card { border-radius:12px; }
+    .stream { max-width: 100%; border-radius:8px; border:1px solid #ddd; }
+  </style>
+</head>
+<body>
+<div class="container py-4">
+  <h3 class="mb-3">Camera Control (Realtime Attendance)</h3>
+
+  <div class="mb-3">
+    <button id="btnStart" class="btn btn-success">Start Detection</button>
+    <button id="btnStop" class="btn btn-danger">Stop Detection</button>
+    <a class="btn btn-secondary" href="/admin/dashboard">Back</a>
+  </div>
+
+  <div class="row">
+    <div class="col-md-8">
+      <div class="card p-3">
+        <img id="stream" class="stream" src="/admin/camera_stream" onerror="reloadStream()" alt="camera stream">
+      </div>
+    </div>
+
+    <div class="col-md-4">
+      <div class="card p-3">
+        <h5>Realtime Log</h5>
+        <div id="logBox" style="height:480px; overflow:auto; background:#fff; padding:8px; border-radius:6px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.getElementById("btnStart").onclick = async () => {
+  const r = await fetch("/admin/start_detection", {method: "POST"});
+  const j = await r.json();
+  alert("Start: " + j.status);
+
+  // Mulai polling log
+  startLogPoll();
+
+  // Paksa ulang stream dalam 0.5 detik jika frame masih kosong
+  setTimeout(() => reloadStream(), 500);
+};
+
+document.getElementById("btnStop").onclick = async () => {
+  const r = await fetch("/admin/stop_detection", {method: "POST"});
+  const j = await r.json();
+  alert("Stop: " + j.status);
+
+  // Hentikan polling log
+  if (logTimer) {
+    clearInterval(logTimer);
+    logTimer = null;
+  }
+};
+
+// -------------- STREAM FIX --------------
+function reloadStream() {
+    const img = document.getElementById("stream");
+    img.src = "/admin/camera_stream?reload=" + Date.now();
+}
+
+// -------------- LOG POLLING --------------
+let logTimer = null;
+function startLogPoll() {
+  if (logTimer) return;
+  logTimer = setInterval(async () => {
+    const res = await fetch("/api/attendance_list?limit=10");
+    if (!res.ok) return;
+    const data = await res.json();
+    const box = document.getElementById("logBox");
+    box.innerHTML = "";
+    data.slice(0,10).forEach((r) => {
+      const d = document.createElement("div");
+      d.textContent = `${r.created_at} — ${r.emp_name} (${r.score})`;
+      box.prepend(d);
+    });
+  }, 2000);
+}
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,77 @@
+<!-- ui/add_person.html -->
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Enroll Person</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="p-4">
+  <div class="container">
+    <h3>Tambah Karyawan (Enrollment)</h3>
+    <form id="enrollForm">
+      <div class="mb-3">
+        <label>Employee ID</label>
+        <input id="emp_id" class="form-control" required>
+      </div>
+      <div class="mb-3">
+        <label>Nama</label>
+        <input id="name" class="form-control" required>
+      </div>
+
+      <video id="video" width="640" height="480" autoplay></video>
+      <div class="mt-2">
+        <button id="captureBtn" type="button" class="btn btn-primary">Capture Photo</button>
+      </div>
+
+      <div id="thumbs" class="mt-3"></div>
+
+      <button class="btn btn-success mt-3" type="submit">Upload & Generate Embedding</button>
+    </form>
+  </div>
+
+<script>
+const video = document.getElementById('video');
+const captureBtn = document.getElementById('captureBtn');
+const thumbs = document.getElementById('thumbs');
+let images = [];
+
+navigator.mediaDevices.getUserMedia({video:true})
+  .then(stream => { video.srcObject = stream; })
+  .catch(err => alert("Tidak bisa akses kamera: "+err));
+
+captureBtn.onclick = () => {
+  const canvas = document.createElement('canvas');
+  canvas.width = 640; canvas.height = 480;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(video, 0,0);
+  const dataUrl = canvas.toDataURL('image/jpeg');
+  images.push(dataUrl);
+  const imgEl = document.createElement('img');
+  imgEl.src = dataUrl; imgEl.style.height='120px'; imgEl.className='me-2';
+  thumbs.appendChild(imgEl);
+}
+
+document.getElementById('enrollForm').onsubmit = async (e) => {
+  e.preventDefault();
+  const emp_id = document.getElementById('emp_id').value;
+  const name = document.getElementById('name').value;
+  if(images.length===0){alert('Ambil minimal 1 foto'); return;}
+  const form = new FormData();
+  form.append('emp_id', emp_id);
+  form.append('name', name);
+  images.forEach((d,i)=>{
+    // dataURL -> blob
+    const res = fetch(d).then(r=>r.blob()).then(blob=>{
+      form.append('images', blob, `capture_${i}.jpg`);
+      if(i===images.length-1){
+        // setelah semua blob terappend, kirim ke server
+        fetch('/api/enroll',{method:'POST', body: form})
+        .then(r=>r.json()).then(j=>alert('Selesai: '+JSON.stringify(j))).catch(e=>alert(e));
+      }
+    });
+  });
+};
+</script>
+</body>
+</html>
